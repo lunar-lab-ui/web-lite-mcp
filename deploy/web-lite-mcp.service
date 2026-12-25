@@ -1,0 +1,51 @@
+[Unit]
+Description=web-lite-mcp (bounded web search and reading over MCP)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=web-lite-mcp
+Group=web-lite-mcp
+WorkingDirectory=/opt/web-lite-mcp/app
+EnvironmentFile=/etc/web-lite-mcp/env
+Environment=WEBLITE_STATE_FILE=/var/lib/web-lite-mcp/usage.json PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/web-lite-mcp/venv/bin/python -m web_lite_mcp --port 8795
+Restart=on-failure
+RestartSec=3
+StateDirectory=web-lite-mcp
+StateDirectoryMode=0700
+UMask=0077
+
+# It opens pages from anywhere, so it gets as little of this machine as possible.
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectProc=invisible
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+SystemCallFilter=@system-service
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+InaccessiblePaths=-/etc/letsencrypt -/etc/nginx
+
+# Second layer under the address check in the code. Loopback stays open for nginx and DNS.
+IPAddressDeny=10.0.0.0/8 100.64.0.0/10 169.254.0.0/16 172.16.0.0/12 192.168.0.0/16 224.0.0.0/4 fc00::/7 fe80::/10 ff00::/8
+
+# The other services on this machine come first.
+MemoryMax=700M
+CPUQuota=100%
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target

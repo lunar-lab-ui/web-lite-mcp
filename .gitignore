@@ -1,0 +1,8 @@
+__pycache__/
+.pytest_cache/
+.venv/
+.DS_Store
+.env
+env
+*.log
+/web_lite_mcp/data/

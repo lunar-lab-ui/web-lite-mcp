@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# sudo web-lite-mcp-cli new-token            生成一把新令牌（旧的立刻失效）
+# sudo web-lite-mcp-cli set-key tavily       填搜索 Key（输入时不显示）；也可以是 brave
+# sudo web-lite-mcp-cli usage                今天用了多少
+# sudo web-lite-mcp-cli status               服务是否正常
+set -euo pipefail
+[ "$(id -u)" = 0 ] || { echo "请用 sudo 运行"; exit 1; }
+F=/etc/web-lite-mcp/env
+put() { # name value — the value never appears in a process list
+  local tmp; tmp=$(mktemp /etc/web-lite-mcp/.env.XXXXXX)
+  { grep -v "^$1=" "$F" || true; printf '%s=%s\n' "$1" "$2"; } > "$tmp"
+  chown root:root "$tmp"; chmod 0600 "$tmp"; mv "$tmp" "$F"
+}
+restart() {
+  systemctl restart web-lite-mcp
+  for _ in $(seq 1 20); do curl -fsS http://127.0.0.1:8795/health >/dev/null 2>&1 && { echo "服务已重启，正常"; return; }; sleep 0.5; done
+  echo "!! 服务没有起来：sudo journalctl -u web-lite-mcp -n 30"; exit 1
+}
+case "${1:-}" in
+  new-token)
+    t="wl_$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n')"
+    put WEBLITE_TOKEN_SHA256 "$(printf %s "$t" | sha256sum | cut -d' ' -f1)"
+    restart
+    printf '\n新令牌（只显示这一次，直接贴进 MCP 客户端，不要发到聊天里）：\n\n%s\n\n' "$t" ;;
+  set-key)
+    case "${2:-}" in tavily) n=WEBLITE_TAVILY_KEY;; brave) n=WEBLITE_BRAVE_KEY;; *) echo "用法：set-key tavily 或 set-key brave"; exit 1;; esac
+    read -rsp "粘贴 $2 的 Key，然后回车（不会显示）：" k; echo
+    [[ "$k" =~ ^[A-Za-z0-9_-]{10,200}$ ]] || { echo "看起来不像 Key，没有保存"; exit 1; }
+    put "$n" "$k"; put WEBLITE_SEARCH_PROVIDER "$2"; restart ;;
+  usage) cat /var/lib/web-lite-mcp/usage.json 2>/dev/null && echo || echo "今天还没用过" ;;
+  status) systemctl --no-pager --lines=5 status web-lite-mcp ;;
+  *) sed -n '2,5p' "$0" ;;
+esac
